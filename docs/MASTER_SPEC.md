@@ -38,6 +38,7 @@ All runtime data contracts live in `src/contracts.py`. Do not modify data shapes
 llm-telemetry-bench/
 ├── AGENTS.md               # Project guardrails and workflow rules
 ├── .gitignore              # Excludes data/*.db*, *.gguf, configs/local.*, .venv/, __pycache__/
+├── requirements.txt        # Pinned third-party MVP dependencies (nvidia-ml-py, psutil)
 ├── docs/
 │   └── MASTER_SPEC.md      # This architecture and build specification
 ├── src/
@@ -46,6 +47,8 @@ llm-telemetry-bench/
 │   ├── runner.py           # Slice 2: Single standardized prompt -> TTFT and tok/s
 │   ├── collector.py        # Slice 3: Background pynvml + psutil sampling thread
 │   └── db.py               # Slice 4: SQLite schema initialization & persistence helpers
+├── tests/
+│   └── test_server.py      # Slice 1 unit & loopback mock subprocess tests
 ├── configs/                # Benchmark config files (local machine paths gitignored as local.*)
 ├── data/
 │   └── bench.db            # Local SQLite database (gitignored)
@@ -143,10 +146,10 @@ Recommended index: `CREATE INDEX IF NOT EXISTS idx_telemetry_run_phase ON teleme
 
 ## 7. Phased Vertical Slice Plan
 
-| Slice | Module(s) | Deliverable | Verification Goal |
-| --- | --- | --- | --- |
-| **Slice 1** | `src/server.py` | Launch `llama-server.exe` on `127.0.0.1`, poll `/health` with timeout, clean `try/finally` teardown (incl. `KeyboardInterrupt`). | Server starts, reports healthy, and exits with no orphan process in Task Manager / `nvidia-smi`. |
-| **Slice 2** | `src/runner.py` | Send one standardized prompt to local server and return `InferenceResult` (`ttft_ms`, `prompt_eval_tps`, `gen_tps`, `total_duration_s`). | Reproducible single-prompt run returning valid non-zero metrics within timeout. |
-| **Slice 3** | `src/collector.py` | Background polling thread sampling `pynvml` + `psutil` into `list[TelemetrySample]`, tagged by `SamplePhase`. | Baseline + inference windows produce monotonic UTC samples and stop cleanly on exit. |
-| **Slice 4** | `src/db.py`, `main.py` | SQLite persistence (`runs`, `telemetry_samples`) and CLI runner sweeping 2–3 configs from `configs/`. | End-to-end sweep writes valid rows & foreign-key-linked samples to `data/bench.db`. |
-| **Slice 5** | Optional plugin | HWiNFO64 / LibreHardwareMonitor collector adapter populating `cpu_power_w` and `cpu_temp_c`. | Optional AMD CPU package power and temperature appear in samples and `RunSummary`. |
+| Slice | Module(s) | Deliverable | Verification Goal | Status |
+| --- | --- | --- | --- | --- |
+| **Slice 1** | `src/server.py`, `tests/test_server.py` | Launch `llama-server.exe` on `127.0.0.1`, poll `/health` with timeout, clean `try/finally` teardown (incl. `KeyboardInterrupt`). | Server starts, reports healthy, and exits with no orphan process in Task Manager / `nvidia-smi`. | Done (verified) |
+| **Slice 2** | `src/runner.py` | Send one standardized prompt to local server and return `InferenceResult` (`ttft_ms`, `prompt_eval_tps`, `gen_tps`, `total_duration_s`). | Reproducible single-prompt run returning valid non-zero metrics within timeout. | Planned |
+| **Slice 3** | `src/collector.py` | Background polling thread sampling `pynvml` + `psutil` into `list[TelemetrySample]`, tagged by `SamplePhase`. | Baseline + inference windows produce monotonic UTC samples and stop cleanly on exit. | Planned |
+| **Slice 4** | `src/db.py`, `main.py` | SQLite persistence (`runs`, `telemetry_samples`) and CLI runner sweeping 2–3 configs from `configs/`. | End-to-end sweep writes valid rows & foreign-key-linked samples to `data/bench.db`. | Planned |
+| **Slice 5** | Optional plugin | HWiNFO64 / LibreHardwareMonitor collector adapter populating `cpu_power_w` and `cpu_temp_c`. | Optional AMD CPU package power and temperature appear in samples and `RunSummary`. | Planned |
