@@ -12,3 +12,7 @@ configs/local.*
 # Python virtual environment and bytecode cache
 .venv/
 __pycache__/
+
+# Internal planning docs and agent guardrails
+AGENTS.md
+docs/MASTER_SPEC.md
