@@ -1,0 +1,14 @@
+# SQLite databases and WAL/SHM sidecar files
+data/*.db
+data/*.db-wal
+data/*.db-shm
+
+# Local model weights
+*.gguf
+
+# Machine-specific local configs
+configs/local.*
+
+# Python virtual environment and bytecode cache
+.venv/
+__pycache__/
