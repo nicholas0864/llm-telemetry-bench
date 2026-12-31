@@ -19,7 +19,7 @@ All shared runtime data contracts live in [src/contracts.py](src/contracts.py) w
 | Slice | Module(s) | Summary | Status |
 | --- | --- | --- | --- |
 | **Slice 1** | `src/server.py`, `tests/test_server.py` | Launch `llama-server.exe` on `127.0.0.1`, poll `/health` with timeouts, clean `try/finally` shutdown (incl. `KeyboardInterrupt`). | Done (verified) |
-| **Slice 2** | `src/runner.py` | Single standardized prompt runner capturing `ttft_ms`, `prompt_eval_tps`, `gen_tps`, and `total_duration_s`. | Planned |
+| **Slice 2** | `src/runner.py`, `tests/test_runner.py` | Single standardized prompt runner capturing `ttft_ms`, `prompt_eval_tps`, `gen_tps`, and `total_duration_s`. | Done |
 | **Slice 3** | `src/collector.py` | Background `pynvml` + `psutil` sampling thread tagged by `SamplePhase`. | Planned |
 | **Slice 4** | `src/db.py`, `main.py` | SQLite persistence (`data/bench.db`) and CLI sweep orchestrator. | Planned |
 | **Slice 5** | Optional adapter | HWiNFO64 / LibreHardwareMonitor collector for AMD CPU power and temperature. | Planned |
@@ -34,9 +34,11 @@ llm-telemetry-bench/
 │   └── MASTER_SPEC.md      # Full specification, schema, and slice plan
 ├── src/
 │   ├── contracts.py        # Shared stdlib-only dataclasses, enums, validation
-│   └── server.py           # Slice 1: llama-server.exe lifecycle manager
+│   ├── server.py           # Slice 1: llama-server.exe lifecycle manager
+│   └── runner.py           # Slice 2: Streaming prompt runner (TTFT, tok/s)
 ├── tests/
-│   └── test_server.py      # Slice 1 unit & loopback mock subprocess tests
+│   ├── test_server.py      # Slice 1 unit & loopback mock subprocess tests
+│   └── test_runner.py      # Slice 2 unit & loopback mock SSE tests
 ├── configs/                # Benchmark configs (local.* gitignored)
 └── data/                   # Local SQLite database (bench.db gitignored)
 ```
@@ -54,7 +56,7 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-## Usage (Slice 1)
+## Usage (Slices 1–2)
 
 ### Run Unit Tests
 
@@ -62,7 +64,7 @@ pip install -r requirements.txt
 python -m unittest discover -s tests -v
 ```
 
-### Run the Server Lifecycle Smoke Test
+### Run the Server Lifecycle Smoke Test (Slice 1)
 
 Starts `llama-server.exe` bound strictly to `127.0.0.1`, polls `/health`, holds for the specified duration, and exits cleanly with no orphaned process:
 
@@ -77,6 +79,19 @@ python -m src.server `
 ```
 
 Press `Ctrl+C` at any time to verify clean shutdown on `KeyboardInterrupt`.
+
+### Run the Single-Prompt Smoke Test (Slice 2)
+
+Starts `llama-server.exe`, executes an unrecorded warmup prompt, runs one streaming prompt via `/v1/chat/completions`, prints `InferenceResult` metrics, and shuts down cleanly:
+
+```powershell
+python -m src.runner `
+  --server-bin "<path-to>\llama-server.exe" `
+  --model "<path-to>\model.gguf" `
+  --ngl 20 `
+  --ctx 2048 `
+  --max-tokens 64
+```
 
 ## Guardrails
 
